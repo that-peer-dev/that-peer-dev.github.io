@@ -1,0 +1,8 @@
+if(data.type==="hello"){
+  snakes[sender]=makeSnake(
+    sender,
+    data.name || "Player",
+    COLORS[Math.floor(Math.random()*COLORS.length)]
+  );
+  return;
+}
