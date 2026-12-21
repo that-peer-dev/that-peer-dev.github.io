@@ -1,0 +1,4 @@
+hostConnection.send({
+  type:"hello",
+  name:nickname
+});
