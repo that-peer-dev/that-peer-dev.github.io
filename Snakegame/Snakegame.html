@@ -3,79 +3,41 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Slither Arena</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;background:#101820;color:white;
-  font-family:Arial,sans-serif;overflow:hidden
-}
+body{margin:0;overflow:hidden;background:#14242b;color:white;font-family:Arial}
 canvas{display:block;width:100vw;height:100vh}
-#menu{
-  position:fixed;inset:0;display:flex;
-  justify-content:center;align-items:center;
-  background:rgba(0,0,0,.8);z-index:5
+#loading{
+ position:fixed;inset:0;display:grid;place-items:center;
+ background:#101c22;z-index:10;text-align:center
 }
-.panel{
-  background:#202c36;padding:28px;border-radius:18px;
-  width:min(390px,92vw);text-align:center;
-  box-shadow:0 10px 40px #0008
-}
-h1{color:#68ed7a;font-size:36px;margin:0 0 8px}
-input,button{
-  width:100%;padding:13px;margin-top:12px;
-  border:0;border-radius:9px;font-size:16px
-}
-input{background:#111b23;color:white}
-button{background:#58d66c;color:#102016;font-weight:bold;cursor:pointer}
-button:hover{filter:brightness(1.12)}
-#status{font-size:13px;color:#b9c7d1;margin-top:15px}
-#hud{
-  position:fixed;top:15px;left:15px;
-  pointer-events:none;text-shadow:1px 2px 3px black
-}
-#leaderboard{
-  position:fixed;right:15px;top:15px;
-  background:#101820bb;padding:14px;
-  border-radius:10px;min-width:155px;
-  pointer-events:none
-}
-#leaderboard h3{margin:0 0 8px;color:#70ec83}
-#leaderboard div{font-size:13px;margin:5px 0}
-#room{
-  position:fixed;bottom:15px;left:15px;
-  background:#101820bb;padding:10px;border-radius:8px;
-  font-size:13px
-}
-#boost{
-  position:fixed;bottom:25px;right:25px;
-  width:90px;height:90px;border-radius:50%;
-  background:#e5a52c;color:#222;font-weight:bold;
-  border:4px solid #fff8;touch-action:none
-}
-#hint{
-  position:fixed;bottom:15px;left:50%;
-  transform:translateX(-50%);font-size:12px;
-  color:#ddd;pointer-events:none;white-space:nowrap
-}
-.hidden{display:none!important}
+.panel{background:#20333c;padding:30px;border-radius:18px;width:min(390px,90vw)}
+h1{color:#65e77c;margin:0 0 10px;font-size:36px}
+#status{color:#c4d2d7;font-size:14px;line-height:1.6}
+#hud{position:fixed;top:15px;left:15px;text-shadow:1px 2px 3px black}
+#board{position:fixed;top:15px;right:15px;background:#101c22cc;padding:14px;border-radius:10px;min-width:155px;pointer-events:none}
+#board h3{color:#70e987;margin:0 0 8px}
+#board div{font-size:13px;margin:5px 0}
+#room{position:fixed;bottom:15px;left:15px;background:#101c22cc;padding:10px;border-radius:8px;font-size:13px}
+#boost{position:fixed;bottom:24px;right:24px;width:85px;height:85px;border-radius:50%;border:4px solid #ffffff88;background:#e5a52c;color:#222;font-weight:bold;touch-action:none}
+#hint{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);font-size:12px;color:#ddd;white-space:nowrap;pointer-events:none}
+button{cursor:pointer}
 </style>
 </head>
 <body>
 
 <canvas id="game"></canvas>
 
-<div id="menu">
+<div id="loading">
  <div class="panel">
   <h1>SLITHER ARENA</h1>
-  <p>Eat food. Grow bigger. Become the longest snake!</p>
-  <input id="nickname" maxlength="16" placeholder="Your nickname">
-  <button id="create">Create Multiplayer Room</button>
-  <input id="roomcode" placeholder="Enter room code">
-  <button id="join">Join Room</button>
-  <p id="status">Choose a game mode to begin.</p>
+  <p>One world. One room. Everyone plays together.</p>
+  <h2>SLITHER2026</h2>
+  <p id="status">Connecting to the shared game...</p>
+  <button id="retry" style="padding:12px 25px;border:0;border-radius:8px;background:#65e77c;font-weight:bold;display:none">Reconnect</button>
  </div>
 </div>
 
@@ -83,42 +45,42 @@ button:hover{filter:brightness(1.12)}
  <b>Score: <span id="score">0</span></b>
 </div>
 
-<div id="leaderboard">
+<div id="board">
  <h3>🏆 Leaderboard</h3>
- <div id="players">Waiting for players...</div>
+ <div id="players">Connecting...</div>
 </div>
 
-<div id="room" class="hidden">
- Room: <b id="roomname"></b>
- <button id="copy" style="width:auto;padding:5px 9px;margin:0 0 0 8px">Copy</button>
-</div>
-
-<div id="hint" class="hidden">Move your mouse to steer · Hold BOOST to speed up</div>
-<button id="boost" class="hidden">BOOST</button>
+<div id="room">Room: <b>SLITHER2026</b></div>
+<div id="hint">Move your mouse to steer · Hold BOOST to speed up</div>
+<button id="boost">BOOST</button>
 
 <script>
+(() => {
+"use strict";
+
+const ROOM_ID="SLITHER2026";
+const WORLD=4000;
+const COLORS=["#35d65a","#ff5151","#35bafa","#ffc83d",
+              "#d76aff","#ff9138","#40ded0"];
+
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-const menu=document.getElementById("menu");
-const statusText=document.getElementById("status");
+const status=document.getElementById("status");
+const loading=document.getElementById("loading");
+const retry=document.getElementById("retry");
 
 let W=innerWidth,H=innerHeight;
-let peer=null,hostConnection=null;
-let connections=new Map();
-let isHost=false,playing=false,boosting=false;
-let roomCode="";
+let peer=null;
+let host=false;
+let connected=false;
 let myId="";
-let nickname="Player";
-
-const WORLD=3000;
-const COLORS=[
- "#32d94f","#ff4b4b","#36baff","#ffca39",
- "#d76aff","#ff8d36","#40e0d0"
-];
-
+let connections=new Map();
 let snakes={};
 let foods=[];
 let mouse={x:W/2,y:H/2};
+let boosting=false;
+let lastSend=0;
+let lastFoodSync=0;
 
 function resize(){
  W=canvas.width=innerWidth;
@@ -129,107 +91,89 @@ resize();
 
 function randomFood(){
  return {
+  id:Math.random().toString(36).slice(2),
   x:Math.random()*WORLD,
   y:Math.random()*WORLD,
   color:COLORS[Math.floor(Math.random()*COLORS.length)],
-  id:Math.random().toString(36).slice(2)
+  value:1
  };
 }
 
-function makeSnake(id,name,color){
- let x=WORLD/2+(Math.random()-.5)*500;
- let y=WORLD/2+(Math.random()-.5)*500;
- let body=[];
- for(let i=0;i<30;i++)body.push({x:x-i*7,y});
+function makeSnake(id,name){
+ const x=WORLD/2+(Math.random()-.5)*1000;
+ const y=WORLD/2+(Math.random()-.5)*1000;
+ const body=[];
+ for(let i=0;i<30;i++)body.push({x:x-i*8,y});
  return {
-  id,name,color,x,y,angle:0,body,
-  length:30,score:0,alive:true,
-  boost:false
+  id,name:name||"Player",
+  color:COLORS[Math.floor(Math.random()*COLORS.length)],
+  x,y,angle:0,body,score:0,
+  alive:true,boost:false,
+  targetAngle:0
  };
 }
 
-function startGame(){
- playing=true;
- menu.classList.add("hidden");
- document.getElementById("room").classList.remove("hidden");
- document.getElementById("hint").classList.remove("hidden");
- document.getElementById("boost").classList.remove("hidden");
- document.getElementById("roomname").textContent=roomCode;
+function setStatus(message){
+ status.textContent=message;
 }
 
-function sendToHost(data){
- if(isHost){
-  handleHostMessage(myId,data);
- }else if(hostConnection?.open){
-  hostConnection.send(data);
- }
+function showError(message){
+ connected=false;
+ loading.style.display="grid";
+ setStatus(message);
+ retry.style.display="inline-block";
 }
 
-function broadcast(data,except=null){
- for(const [id,c] of connections){
-  if(id!==except && c.open)c.send(data);
- }
-}
-
-function handleHostMessage(sender,data){
- if(!isHost||!data)return;
-
- if(data.type==="state"){
-  if(snakes[sender]){
-   snakes[sender]={
-    ...snakes[sender],
-    x:data.x,y:data.y,angle:data.angle,
-    body:data.body,score:data.score,
-    alive:data.alive,boost:data.boost
-   };
-  }
-  broadcast({type:"state",id:sender,state:snakes[sender]},sender);
- }
-
- if(data.type==="eat"){
-  let index=foods.findIndex(f=>
-   Math.hypot(f.x-data.x,f.y-data.y)<55
-  );
-  if(index>=0){
-   foods.splice(index,1);
-   foods.push(randomFood());
-   broadcast({type:"food",foods});
-  }
- }
-
- if(data.type==="foodRequest"){
-  if(connections.has(sender)){
-   connections.get(sender).send({type:"food",foods});
-  }
- }
-}
-
-function connectHost(){
- peer=new Peer();
+function connect(){
+ retry.style.display="none";
+ setStatus("Connecting to the shared room...");
+ peer=new Peer(ROOM_ID);
 
  peer.on("open",id=>{
+  // This browser successfully claimed the permanent room ID.
+  // It becomes the host for the shared game.
+  host=true;
   myId=id;
-  roomCode=id;
-  snakes[myId]=makeSnake(myId,nickname);
-  foods=Array.from({length:250},randomFood);
-  startGame();
+  snakes[myId]=makeSnake(myId,"Host");
+  foods=Array.from({length:350},randomFood);
+  connected=true;
+  loading.style.display="none";
+ });
+
+ peer.on("error",err=>{
+  if(err.type==="unavailable-id"){
+   // Another browser already owns the shared room.
+   // Join that browser instead.
+   becomePlayer();
+  }else{
+   showError("Connection error: "+err.type+
+    ". Check your internet connection and try again.");
+  }
  });
 
  peer.on("connection",conn=>{
+  if(!host)return;
   connections.set(conn.peer,conn);
 
   conn.on("open",()=>{
    conn.send({
     type:"welcome",
+    id:conn.peer,
     snakes,
     foods,
-    host:myId
+    world:WORLD
    });
-   broadcast({type:"newPlayer",id:conn.peer},conn.peer);
   });
 
   conn.on("data",data=>{
-   handleHostMessage(conn.peer,data);
+   if(!data||typeof data!=="object")return;
+
+   if(data.type==="input"){
+    const s=snakes[conn.peer];
+    if(!s)return;
+    if(Number.isFinite(data.angle))s.targetAngle=data.angle;
+    s.boost=!!data.boost;
+   }
   });
 
   conn.on("close",()=>{
@@ -238,193 +182,206 @@ function connectHost(){
    broadcast({type:"remove",id:conn.peer});
   });
  });
-
- peer.on("error",err=>{
-  statusText.textContent="Connection error: "+err.type;
- });
 }
 
-function joinRoom(code){
+function becomePlayer(){
+ if(peer){peer.destroy();peer=null}
+ host=false;
  peer=new Peer();
 
  peer.on("open",id=>{
   myId=id;
-  hostConnection=peer.connect(code,{reliable:true});
+  const conn=peer.connect(ROOM_ID,{reliable:true});
+  let timeout=setTimeout(()=>{
+   if(!connected)showError("The host is not available. Try again later.");
+  },12000);
 
-  hostConnection.on("open",()=>{
-   hostConnection.send({type:"foodRequest"});
+  conn.on("open",()=>{
+   hostConnection=conn;
   });
 
-  hostConnection.on("data",data=>{
+  conn.on("data",data=>{
+   if(!data)return;
+
    if(data.type==="welcome"){
+    clearTimeout(timeout);
     snakes=data.snakes||{};
     foods=data.foods||[];
-    snakes[myId]=makeSnake(myId,nickname);
-    roomCode=code;
-    startGame();
+    WORLD_SIZE=data.world||WORLD;
+    snakes[myId]=makeSnake(myId,
+      document.getElementById("nickname")?.value||"Player");
+    connected=true;
+    loading.style.display="none";
+    conn.send({
+     type:"hello",
+     name:snakes[myId].name
+    });
    }
 
-   if(data.type==="state"){
-    snakes[data.id]=data.state;
+   if(data.type==="snapshot"){
+    for(const [id,s] of Object.entries(data.snakes||{})){
+     if(id!==myId)snakes[id]=s;
+    }
+    foods=data.foods||foods;
    }
-
-   if(data.type==="food")foods=data.foods;
 
    if(data.type==="remove")delete snakes[data.id];
-
-   if(data.type==="newPlayer"){
-    // The new player's state will arrive shortly.
-   }
   });
 
-  hostConnection.on("close",()=>{
-   alert("The host disconnected.");
-   location.reload();
+  conn.on("close",()=>{
+   showError("The host disconnected. Reconnect when the host returns.");
+  });
+
+  conn.on("error",()=>{
+   showError("Could not connect to the shared game.");
   });
  });
 
  peer.on("error",err=>{
-  statusText.textContent="Could not connect: "+err.type;
+  showError("Connection failed: "+err.type);
  });
 }
 
-document.getElementById("create").onclick=()=>{
- nickname=document.getElementById("nickname").value.trim()||"Player";
- isHost=true;
- statusText.textContent="Creating your room...";
- connectHost();
-};
+let hostConnection=null;
+let WORLD_SIZE=WORLD;
 
-document.getElementById("join").onclick=()=>{
- nickname=document.getElementById("nickname").value.trim()||"Player";
- let code=document.getElementById("roomcode").value.trim();
- if(!code){
-  statusText.textContent="Enter a room code first.";
-  return;
+function broadcast(data){
+ for(const [id,c] of connections){
+  if(c.open)c.send(data);
  }
- statusText.textContent="Connecting...";
- joinRoom(code);
-};
-
-document.getElementById("copy").onclick=()=>{
- navigator.clipboard.writeText(roomCode);
- document.getElementById("copy").textContent="Copied!";
-};
-
-canvas.addEventListener("mousemove",e=>{
- mouse.x=e.clientX;
- mouse.y=e.clientY;
-});
-
-canvas.addEventListener("touchmove",e=>{
- const t=e.touches[0];
- mouse.x=t.clientX;
- mouse.y=t.clientY;
-},{passive:true});
-
-const boostButton=document.getElementById("boost");
-boostButton.addEventListener("pointerdown",e=>{
- e.preventDefault();boosting=true;
-});
-boostButton.addEventListener("pointerup",()=>boosting=false);
-boostButton.addEventListener("pointerleave",()=>boosting=false);
-boostButton.addEventListener("pointercancel",()=>boosting=false);
+}
 
 function distance(a,b){
  return Math.hypot(a.x-b.x,a.y-b.y);
 }
 
-function update(){
- if(!playing)return;
+function updateSnake(s,angle,boost){
+ let diff=Math.atan2(
+  Math.sin(angle-s.angle),
+  Math.cos(angle-s.angle)
+ );
+ s.angle+=Math.max(-.09,Math.min(.09,diff));
+
+ const speed=boost?4.5:2.7;
+ s.x+=Math.cos(s.angle)*speed;
+ s.y+=Math.sin(s.angle)*speed;
+
+ s.x=Math.max(12,Math.min(WORLD-12,s.x));
+ s.y=Math.max(12,Math.min(WORLD-12,s.y));
+
+ s.body.unshift({x:s.x,y:s.y});
+ const length=30+s.score*2;
+ while(s.body.length>length)s.body.pop();
+}
+
+function respawn(s){
+ const name=s.name;
+ const color=s.color;
+ const fresh=makeSnake(s.id,name);
+ fresh.color=color;
+ snakes[s.id]=fresh;
+}
+
+function hostUpdate(){
+ for(const s of Object.values(snakes)){
+  if(!s.alive)continue;
+
+  updateSnake(s,s.targetAngle??s.angle,s.boost);
+
+  // Eat food
+  for(let i=foods.length-1;i>=0;i--){
+   if(distance(s,foods[i])<17){
+    foods.splice(i,1);
+    s.score++;
+    foods.push(randomFood());
+   }
+  }
+
+  // World boundary
+  if(s.x<=13||s.x>=WORLD-13||s.y<=13||s.y>=WORLD-13){
+   respawn(s);
+  }
+ }
+
+ const now=performance.now();
+ if(now-lastFoodSync>400){
+  lastFoodSync=now;
+  broadcast({
+   type:"snapshot",
+   snakes:publicSnakes(),
+   foods
+  });
+ }
+}
+
+function publicSnakes(){
+ const result={};
+ for(const [id,s] of Object.entries(snakes)){
+  result[id]={
+   id:s.id,name:s.name,color:s.color,
+   x:s.x,y:s.y,angle:s.angle,
+   body:s.body.slice(0,100),
+   score:s.score,alive:s.alive,
+   boost:s.boost
+  };
+ }
+ return result;
+}
+
+function sendInput(){
+ if(host||!connected)return;
+ if(!hostConnection?.open)return;
 
  const s=snakes[myId];
  if(!s)return;
 
- let targetX=mouse.x-W/2;
- let targetY=mouse.y-H/2;
+ const now=performance.now();
+ if(now-lastSend<50)return;
+ lastSend=now;
 
- let desired=Math.atan2(targetY,targetX);
- let diff=Math.atan2(
-  Math.sin(desired-s.angle),
-  Math.cos(desired-s.angle)
- );
-
- s.angle+=Math.max(-.09,Math.min(.09,diff));
-
- let speed=boosting?4.8:2.7;
- s.boost=boosting;
-
- s.x+=Math.cos(s.angle)*speed;
- s.y+=Math.sin(s.angle)*speed;
-
- s.x=Math.max(15,Math.min(WORLD-15,s.x));
- s.y=Math.max(15,Math.min(WORLD-15,s.y));
-
- s.body.unshift({x:s.x,y:s.y});
-
- let desiredLength=30+s.score*2;
- while(s.body.length>desiredLength)s.body.pop();
-
- // Food collection
- for(let i=foods.length-1;i>=0;i--){
-  if(distance(s,foods[i])<20){
-   let eaten=foods[i];
-   foods.splice(i,1);
-   s.score++;
-   if(isHost){
-    foods.push(randomFood());
-    broadcast({type:"food",foods});
-   }else{
-    sendToHost({type:"eat",x:eaten.x,y:eaten.y});
-   }
-  }
- }
-
- // Boundary collision
- if(s.x<=15||s.x>=WORLD-15||s.y<=15||s.y>=WORLD-15){
-  respawn();
- }
-
- document.getElementById("score").textContent=s.score;
-
- // Send our position to other players
- const state={
-  type:"state",x:s.x,y:s.y,angle:s.angle,
-  body:s.body.slice(0,60),
-  score:s.score,alive:s.alive,boost:s.boost
- };
-
- if(isHost){
-  broadcast({type:"state",id:myId,state:s});
- }else{
-  sendToHost(state);
- }
+ hostConnection.send({
+  type:"input",
+  angle:Math.atan2(mouse.y-H/2,mouse.x-W/2),
+  boost:boosting
+ });
 }
 
-function respawn(){
- const old=snakes[myId];
- const name=old.name;
- const color=old.color;
- snakes[myId]=makeSnake(myId,name,color);
+function update(){
+ if(!connected)return;
+
+ const s=snakes[myId];
+ if(!s)return;
+
+ const angle=Math.atan2(mouse.y-H/2,mouse.x-W/2);
+
+ if(host){
+  s.targetAngle=angle;
+  s.boost=boosting;
+  hostUpdate();
+ }else{
+  sendInput();
+ }
+
+ document.getElementById("score").textContent=s.score||0;
 }
 
 function draw(){
  ctx.clearRect(0,0,W,H);
- ctx.fillStyle="#17252c";
+ ctx.fillStyle="#17262d";
  ctx.fillRect(0,0,W,H);
 
  const s=snakes[myId];
- if(!s)return;
+ if(!connected||!s)return;
 
  const cameraX=s.x-W/2;
  const cameraY=s.y-H/2;
 
- // Grid
  ctx.save();
  ctx.translate(-cameraX,-cameraY);
- ctx.strokeStyle="#ffffff0c";
- ctx.lineWidth=1;
 
+ // Grid
+ ctx.strokeStyle="#ffffff0b";
+ ctx.lineWidth=1;
  for(let x=0;x<=WORLD;x+=100){
   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD);ctx.stroke();
  }
@@ -445,55 +402,58 @@ function draw(){
 
  // Snakes
  for(const snake of Object.values(snakes)){
-  if(!snake.alive||!snake.body)continue;
+  if(!snake.body||!snake.body.length)continue;
 
   for(let i=snake.body.length-1;i>=0;i--){
    const p=snake.body[i];
-   const size=10;
    ctx.beginPath();
    ctx.fillStyle=snake.color;
-   ctx.arc(p.x,p.y,size,0,Math.PI*2);
+   ctx.arc(p.x,p.y,10,0,Math.PI*2);
    ctx.fill();
   }
 
   const head=snake.body[0];
-  if(head){
+  ctx.beginPath();
+  ctx.fillStyle=snake.color;
+  ctx.arc(head.x,head.y,12,0,Math.PI*2);
+  ctx.fill();
+
+  // Eyes
+  const ex=Math.cos(snake.angle);
+  const ey=Math.sin(snake.angle);
+
+  for(const side of [-1,1]){
+   const x=head.x+ex*6-ey*5*side;
+   const y=head.y+ey*6+ex*5*side;
+
    ctx.beginPath();
-   ctx.fillStyle=snake.color;
-   ctx.arc(head.x,head.y,12,0,Math.PI*2);
+   ctx.fillStyle="white";
+   ctx.arc(x,y,3.5,0,Math.PI*2);
    ctx.fill();
 
-   // Eyes
-   const ex=Math.cos(snake.angle);
-   const ey=Math.sin(snake.angle);
-
-   for(const side of [-1,1]){
-    ctx.beginPath();
-    ctx.fillStyle="white";
-    ctx.arc(head.x+ex*5-ey*5*side,
-            head.y+ey*5+ex*5*side,3.5,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.fillStyle="#111";
-    ctx.arc(head.x+ex*6-ey*5*side,
-            head.y+ey*6+ex*5*side,1.7,0,Math.PI*2);
-    ctx.fill();
-   }
-
-   ctx.font="bold 13px Arial";
-   ctx.textAlign="center";
-   ctx.fillStyle="white";
-   ctx.fillText(snake.name,head.x,head.y-22);
+   ctx.beginPath();
+   ctx.fillStyle="#111";
+   ctx.arc(x+ex,y+ey,1.7,0,Math.PI*2);
+   ctx.fill();
   }
- }
- ctx.restore();
 
+  ctx.font="bold 13px Arial";
+  ctx.textAlign="center";
+  ctx.fillStyle="white";
+  ctx.fillText(snake.name,head.x,head.y-23);
+ }
+
+ // World border
+ ctx.strokeStyle="#e4b84c";
+ ctx.lineWidth=8;
+ ctx.strokeRect(0,0,WORLD,WORLD);
+
+ ctx.restore();
  updateLeaderboard();
 }
 
 function updateLeaderboard(){
- let list=Object.values(snakes)
+ const list=Object.values(snakes)
   .sort((a,b)=>(b.score||0)-(a.score||0))
   .slice(0,8);
 
@@ -502,12 +462,43 @@ function updateLeaderboard(){
  ).join("")||"Waiting for players...";
 }
 
-function escapeHTML(str){
- return String(str).replace(/[&<>"']/g,c=>({
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",
   '"':"&quot;","'":"&#39;"
  })[c]);
 }
+
+canvas.addEventListener("mousemove",e=>{
+ mouse.x=e.clientX;
+ mouse.y=e.clientY;
+});
+
+canvas.addEventListener("touchmove",e=>{
+ const t=e.touches[0];
+ mouse.x=t.clientX;
+ mouse.y=t.clientY;
+},{passive:true});
+
+const boostButton=document.getElementById("boost");
+boostButton.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ boosting=true;
+});
+["pointerup","pointerleave","pointercancel"].forEach(event=>{
+ boostButton.addEventListener(event,()=>boosting=false);
+});
+
+retry.onclick=()=>{
+ if(peer)peer.destroy();
+ peer=null;
+ hostConnection=null;
+ connections.clear();
+ snakes={};
+ foods=[];
+ connected=false;
+ connect();
+};
 
 function loop(){
  update();
@@ -515,15 +506,10 @@ function loop(){
  requestAnimationFrame(loop);
 }
 
+connect();
 loop();
 
-// Host periodically shares the current food world.
-setInterval(()=>{
- if(isHost&&playing){
-  broadcast({type:"food",foods});
- }
-},1000);
-
+})();
 </script>
 </body>
 </html>
